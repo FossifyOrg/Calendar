@@ -60,6 +60,7 @@ import org.fossify.calendar.helpers.MyWidgetMonthlyProvider
 import org.fossify.calendar.helpers.NEW_EVENT_START_TS
 import org.fossify.calendar.helpers.REMINDER_NOTIFICATION
 import org.fossify.calendar.helpers.REMINDER_OFF
+import org.fossify.calendar.helpers.LIST_WIDGET_REFRESH_REQUEST_CODE
 import org.fossify.calendar.helpers.SCHEDULE_CALDAV_REQUEST_CODE
 import org.fossify.calendar.helpers.WEEK
 import org.fossify.calendar.helpers.YEAR
@@ -171,6 +172,43 @@ fun Context.updateListWidget() {
     }
     AppWidgetManager.getInstance(applicationContext)
         ?.notifyAppWidgetViewDataChanged(widgetIDs, R.id.widget_event_list)
+}
+
+/**
+ * Schedules a one-off, non-wakeup refresh of the event list widget so that events which have
+ * already ended drop off (or get dimmed) without the user having to open the app.
+ * Non-wakeup alarms are delivered as soon as the device wakes, i.e. when the user looks at it.
+ */
+fun Context.scheduleListWidgetRefresh(triggerAtMillis: Long) {
+    val intent = Intent(applicationContext, MyWidgetListProvider::class.java).apply {
+        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+    }
+    val pendingIntent = PendingIntent.getBroadcast(
+        applicationContext,
+        LIST_WIDGET_REFRESH_REQUEST_CODE,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val alarmManager = getAlarmManager()
+    alarmManager.cancel(pendingIntent)
+    try {
+        alarmManager.set(AlarmManager.RTC, triggerAtMillis, pendingIntent)
+    } catch (ignored: Exception) {
+    }
+}
+
+fun Context.cancelListWidgetRefresh() {
+    val intent = Intent(applicationContext, MyWidgetListProvider::class.java).apply {
+        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+    }
+    val pendingIntent = PendingIntent.getBroadcast(
+        applicationContext,
+        LIST_WIDGET_REFRESH_REQUEST_CODE,
+        intent,
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+    ) ?: return
+    getAlarmManager().cancel(pendingIntent)
+    pendingIntent.cancel()
 }
 
 fun Context.updateDateWidget() {

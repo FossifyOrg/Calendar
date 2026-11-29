@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.RemoteViews
 import org.fossify.calendar.R
 import org.fossify.calendar.activities.SplashActivity
+import org.fossify.calendar.extensions.cancelListWidgetRefresh
 import org.fossify.calendar.extensions.config
 import org.fossify.calendar.extensions.getWidgetFontSize
 import org.fossify.calendar.extensions.launchNewEventOrTaskActivity
@@ -101,8 +102,16 @@ class MyWidgetListProvider : AppWidgetProvider() {
             NEW_EVENT -> context.launchNewEventOrTaskActivity()
             LAUNCH_CAL -> launchCalenderInDefaultView(context)
             GO_TO_TODAY -> goToToday(context)
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> performUpdate(context)
             else -> super.onReceive(context, intent)
         }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        context.cancelListWidgetRefresh()
     }
 
     override fun onDeleted(context: Context?, appWidgetIds: IntArray?) {

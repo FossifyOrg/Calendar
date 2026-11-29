@@ -244,7 +244,18 @@ class EventListWidgetAdapter(val context: Context, val intent: Intent) : RemoteV
             }
 
             this@EventListWidgetAdapter.events = listItems
+            scheduleMidnightRefresh(currentDate)
         }
+    }
+
+    /**
+     * The list is only rebuilt when something asks for it, so without this the widget keeps
+     * showing previous days' events until the app is opened or an event is edited.
+     * Rebuild just after the next midnight so the list rolls over to the new day.
+     */
+    private fun scheduleMidnightRefresh(currentDate: DateTime) {
+        val nextMidnight = currentDate.plusDays(1).withTimeAtStartOfDay().millis
+        context.scheduleListWidgetRefresh(nextMidnight + 5000L)
     }
 
     override fun hasStableIds() = true
