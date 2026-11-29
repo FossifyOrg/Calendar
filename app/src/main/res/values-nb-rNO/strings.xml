@@ -262,4 +262,8 @@
     <string name="access_level_confidential">Fortrolig</string>
     <string name="show_widget_header">Vis overskrift</string>
     <string name="allow_alarms_reminders">Du må tillate appen å planlegge alarmer for at påminnelser skal fungere korrekt.</string>
+    <string name="offline_never_synced">Frakoblet (aldri synkronisert)</string>
+    <string name="manage_holidays">Behandle helligdager</string>
+    <string name="holidays_updated">Helligdager oppdatert</string>
+    <string name="holiday_management_notice">Appen oppdaterer nå helligdager automatisk. Velg landene dine på nytt for å aktivere dette. Tidligere importerte helligdager må eventuelt fjernes manuelt.</string>
 </resources>
