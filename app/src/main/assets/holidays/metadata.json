@@ -1,5 +1,5 @@
 {
-  "version": "122649620820ce449f6be7f900809b85ba55666d10307e4910b0b9da82ffe5a1",
+  "version": "73911c9d07864c5cd451bdc7127dd2e9afdeb1503a1dce57b6cc83d0547bda15",
   "countries": [
     {
       "code": "AD",
@@ -276,7 +276,7 @@
     },
     {
       "code": "CI",
-      "country": "République de Côte d'Ivoire",
+      "country": "République de Côte d’Ivoire",
       "public": "holidays/CI/public.ics",
       "regional": null,
       "other": null
@@ -285,7 +285,7 @@
       "code": "CK",
       "country": "Cook Islands",
       "public": "holidays/CK/public.ics",
-      "regional": null,
+      "regional": "holidays/CK/regional.ics",
       "other": null
     },
     {
