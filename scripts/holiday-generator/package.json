@@ -9,7 +9,7 @@
   },
   "license": "GPL-3.0-only",
   "dependencies": {
-    "date-holidays": "^3",
+    "date-holidays": "^4",
     "ics": "^3.12.1"
   }
 }
