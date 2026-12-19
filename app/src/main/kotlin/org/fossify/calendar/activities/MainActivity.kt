@@ -159,6 +159,8 @@ class MainActivity : SimpleActivity(), RefreshRecyclerViewListener {
     private var mStoredHighlightWeekends = false
     private var mStoredStartWeekWithCurrentDay = false
     private var mStoredHighlightWeekendsColor = 0
+    private var mStoredShowHijriCalendar = false
+    private var mStoredHijriDateOffset = 0
 
     // search results have endless scrolling, so reaching the top/bottom fetches further results
     private var minFetchedSearchTS = 0L
@@ -256,6 +258,11 @@ class MainActivity : SimpleActivity(), RefreshRecyclerViewListener {
         if (mStoredTextColor != getProperTextColor() || mStoredBackgroundColor != getProperBackgroundColor() || mStoredPrimaryColor != getProperPrimaryColor()
             || mStoredDayCode != Formatter.getTodayCode() || mStoredDimPastEvents != config.dimPastEvents || mStoredDimCompletedTasks != config.dimCompletedTasks
             || mStoredHighlightWeekends != config.highlightWeekends || mStoredHighlightWeekendsColor != config.highlightWeekendsColor
+        ) {
+            updateViewPager()
+        } else if (
+            mStoredShowHijriCalendar != config.showHijriCalendar ||
+            mStoredHijriDateOffset != config.hijriDateOffset
         ) {
             updateViewPager()
         }
@@ -412,6 +419,8 @@ class MainActivity : SimpleActivity(), RefreshRecyclerViewListener {
             mStoredDimCompletedTasks = dimCompletedTasks
             mStoredHighlightWeekends = highlightWeekends
             mStoredHighlightWeekendsColor = highlightWeekendsColor
+            mStoredShowHijriCalendar = showHijriCalendar
+            mStoredHijriDateOffset = hijriDateOffset
             mStoredMidnightSpan = showMidnightSpanningEventsAtTop
             mStoredStartWeekWithCurrentDay = startWeekWithCurrentDay
         }

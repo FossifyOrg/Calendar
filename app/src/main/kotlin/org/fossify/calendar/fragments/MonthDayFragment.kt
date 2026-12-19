@@ -16,20 +16,25 @@ import org.fossify.calendar.helpers.Config
 import org.fossify.calendar.helpers.DAY_CODE
 import org.fossify.calendar.helpers.Formatter
 import org.fossify.calendar.helpers.Formatter.YEAR_PATTERN
+import org.fossify.calendar.helpers.HijriCalendarHelper
 import org.fossify.calendar.helpers.MonthlyCalendarImpl
 import org.fossify.calendar.interfaces.MonthlyCalendar
 import org.fossify.calendar.interfaces.NavigationListener
 import org.fossify.calendar.models.DayMonthly
 import org.fossify.calendar.models.Event
 import org.fossify.calendar.models.ListEvent
+import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.areSystemAnimationsEnabled
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.helpers.HIGHER_ALPHA
 import org.fossify.commons.interfaces.RefreshRecyclerViewListener
 import org.joda.time.DateTime
 
 class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListener {
     private var mShowWeekNumbers = false
+    private var mShowHijriCalendar = false
+    private var mHijriDateOffset = 0
     private var mDayCode = ""
     private var mSelectedDayCode = ""
     private var mPackageName = ""
@@ -49,17 +54,13 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
         mPackageName = requireActivity().packageName
         mDayCode = requireArguments().getString(DAY_CODE)!!
 
-        val shownMonthDateTime = Formatter.getDateTimeFromCode(mDayCode)
-        binding.monthDaySelectedDayLabel.apply {
-            text = getMonthLabel(shownMonthDateTime)
-            setOnClickListener {
-                (activity as MainActivity).showGoToDateDialog()
-            }
-        }
-
         mConfig = requireContext().config
         storeStateVariables()
         setupButtons()
+        binding.monthDaySelectedDayLabel.setOnClickListener {
+            (activity as MainActivity).showGoToDateDialog()
+        }
+        updateSelectedDayLabel()
         mCalendar = MonthlyCalendarImpl(this, requireContext())
         return binding.root
     }
@@ -71,8 +72,12 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
 
     override fun onResume() {
         super.onResume()
-        if (mConfig.showWeekNumbers != mShowWeekNumbers) {
+        if (mConfig.showWeekNumbers != mShowWeekNumbers ||
+            mConfig.showHijriCalendar != mShowHijriCalendar ||
+            mConfig.hijriDateOffset != mHijriDateOffset
+        ) {
             mLastHash = -1L
+            updateSelectedDayLabel()
         }
 
         mCalendar!!.apply {
@@ -87,6 +92,8 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
     private fun storeStateVariables() {
         mConfig.apply {
             mShowWeekNumbers = showWeekNumbers
+            mShowHijriCalendar = showHijriCalendar
+            mHijriDateOffset = hijriDateOffset
         }
     }
 
@@ -132,7 +139,7 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
 
         val listItems = requireActivity().getEventListItems(filtered, mSelectedDayCode.isEmpty(), false)
         if (mSelectedDayCode.isNotEmpty()) {
-            binding.monthDaySelectedDayLabel.text = Formatter.getDateFromCode(requireActivity(), mSelectedDayCode, false)
+            updateSelectedDayLabel()
         }
 
         activity?.runOnUiThread {
@@ -172,6 +179,37 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
     fun printCurrentView() {}
 
     fun getNewEventDayCode() = mSelectedDayCode.ifEmpty { null }
+
+    private fun updateSelectedDayLabel() {
+        val textColor = requireContext().getProperTextColor()
+        val secondaryColor = textColor.adjustAlpha(HIGHER_ALPHA)
+        val primaryLabel: String
+        val hijriLabel: String?
+
+        if (mSelectedDayCode.isEmpty()) {
+            val shownMonthDateTime = Formatter.getDateTimeFromCode(mDayCode)
+            primaryLabel = getMonthLabel(shownMonthDateTime)
+            hijriLabel = if (mConfig.showHijriCalendar) {
+                HijriCalendarHelper.formatMonthSpan(
+                    year = shownMonthDateTime.year,
+                    month = shownMonthDateTime.monthOfYear,
+                    daysInMonth = shownMonthDateTime.dayOfMonth().maximumValue,
+                    offsetDays = mConfig.hijriDateOffset
+                )
+            } else {
+                null
+            }
+        } else {
+            primaryLabel = Formatter.getDateFromCode(requireActivity(), mSelectedDayCode, false)
+            hijriLabel = if (mConfig.showHijriCalendar) {
+                HijriCalendarHelper.formatFullDate(mSelectedDayCode, mConfig.hijriDateOffset)
+            } else {
+                null
+            }
+        }
+
+        binding.monthDaySelectedDayLabel.text = primaryLabel.withSecondaryLine(hijriLabel, secondaryColor)
+    }
 
     private fun getMonthLabel(shownMonthDateTime: DateTime): String {
         var month = Formatter.getMonthName(requireActivity(), shownMonthDateTime.monthOfYear)

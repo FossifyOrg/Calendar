@@ -45,6 +45,8 @@ import org.fossify.calendar.helpers.EVENTS_LIST_VIEW
 import org.fossify.calendar.helpers.Formatter
 import org.fossify.calendar.helpers.HIGHLIGHT_WEEKENDS
 import org.fossify.calendar.helpers.HIGHLIGHT_WEEKENDS_COLOR
+import org.fossify.calendar.helpers.HIJRI_DATE_OFFSET
+import org.fossify.calendar.helpers.HijriCalendarHelper
 import org.fossify.calendar.helpers.IcsExporter
 import org.fossify.calendar.helpers.LAST_EVENT_REMINDER_MINUTES
 import org.fossify.calendar.helpers.LAST_EVENT_REMINDER_MINUTES_2
@@ -59,6 +61,7 @@ import org.fossify.calendar.helpers.REMINDER_AUDIO_STREAM
 import org.fossify.calendar.helpers.REMINDER_OFF
 import org.fossify.calendar.helpers.REPLACE_DESCRIPTION
 import org.fossify.calendar.helpers.SHOW_GRID
+import org.fossify.calendar.helpers.SHOW_HIJRI_CALENDAR
 import org.fossify.calendar.helpers.SHOW_MIDNIGHT_SPANNING_EVENTS_AT_TOP
 import org.fossify.calendar.helpers.START_WEEKLY_AT
 import org.fossify.calendar.helpers.START_WEEK_WITH_CURRENT_DAY
@@ -189,6 +192,8 @@ class SettingsActivity : SimpleActivity() {
         setupStartWeekOn()
         setupHighlightWeekends()
         setupHighlightWeekendsColor()
+        setupShowHijriCalendar()
+        setupHijriDateOffset()
         setupDeleteAllEvents()
         setupDisplayDescription()
         setupReplaceDescription()
@@ -536,6 +541,46 @@ class SettingsActivity : SimpleActivity() {
                     )
                 }
             }
+        }
+    }
+
+    private fun setupShowHijriCalendar() = binding.apply {
+        settingsShowHijriCalendar.isChecked = config.showHijriCalendar
+        settingsHijriDateOffsetHolder.beVisibleIf(config.showHijriCalendar)
+        settingsShowHijriCalendarHolder.setOnClickListener {
+            settingsShowHijriCalendar.toggle()
+            config.showHijriCalendar = settingsShowHijriCalendar.isChecked
+            settingsHijriDateOffsetHolder.beVisibleIf(config.showHijriCalendar)
+        }
+    }
+
+    private fun setupHijriDateOffset() = binding.apply {
+        settingsHijriDateOffset.text = getHijriOffsetText(config.hijriDateOffset)
+        settingsHijriDateOffsetHolder.setOnClickListener {
+            val items = (HijriCalendarHelper.MIN_OFFSET_DAYS..HijriCalendarHelper.MAX_OFFSET_DAYS)
+                .map { offset -> RadioItem(offset, getHijriOffsetText(offset)) }
+                .toCollection(ArrayList())
+
+            RadioGroupDialog(
+                activity = this@SettingsActivity,
+                items = items,
+                checkedItemId = config.hijriDateOffset
+            ) {
+                val offset = it as Int
+                config.hijriDateOffset = offset
+                settingsHijriDateOffset.text = getHijriOffsetText(offset)
+            }
+        }
+    }
+
+    private fun getHijriOffsetText(offset: Int): String {
+        return when {
+            offset > 0 -> resources.getQuantityString(R.plurals.hijri_offset_days_positive, offset, offset)
+            offset < 0 -> {
+                val absoluteOffset = -offset
+                resources.getQuantityString(R.plurals.hijri_offset_days_negative, absoluteOffset, absoluteOffset)
+            }
+            else -> getString(R.string.hijri_offset_none)
         }
     }
 
@@ -1157,6 +1202,8 @@ class SettingsActivity : SimpleActivity() {
                 put(FIRST_DAY_OF_WEEK, config.firstDayOfWeek)
                 put(HIGHLIGHT_WEEKENDS, config.highlightWeekends)
                 put(HIGHLIGHT_WEEKENDS_COLOR, config.highlightWeekendsColor)
+                put(SHOW_HIJRI_CALENDAR, config.showHijriCalendar)
+                put(HIJRI_DATE_OFFSET, config.hijriDateOffset)
                 put(ALLOW_CREATING_TASKS, config.allowCreatingTasks)
             }
 
@@ -1273,6 +1320,8 @@ class SettingsActivity : SimpleActivity() {
                 FIRST_DAY_OF_WEEK -> config.firstDayOfWeek = value.toInt()
                 HIGHLIGHT_WEEKENDS -> config.highlightWeekends = value.toBoolean()
                 HIGHLIGHT_WEEKENDS_COLOR -> config.highlightWeekendsColor = value.toInt()
+                SHOW_HIJRI_CALENDAR -> config.showHijriCalendar = value.toBoolean()
+                HIJRI_DATE_OFFSET -> config.hijriDateOffset = value.toInt()
                 ALLOW_CREATING_TASKS -> config.allowCreatingTasks = value.toBoolean()
             }
         }

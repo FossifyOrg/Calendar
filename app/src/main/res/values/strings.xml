@@ -226,6 +226,17 @@
     <string name="other_time">Other time</string>
     <string name="highlight_weekends">Highlight weekends on some views</string>
     <string name="highlight_weekends_color">Color of highlighted weekends</string>
+    <string name="show_hijri_calendar">Show Hijri calendar</string>
+    <string name="hijri_date_offset">Hijri date adjustment</string>
+    <string name="hijri_offset_none">None</string>
+    <plurals name="hijri_offset_days_positive">
+        <item quantity="one">+%d day</item>
+        <item quantity="other">+%d days</item>
+    </plurals>
+    <plurals name="hijri_offset_days_negative">
+        <item quantity="one">-%d day</item>
+        <item quantity="other">-%d days</item>
+    </plurals>
     <string name="allow_changing_time_zones">Allow changing event time zones</string>
     <string name="manage_quick_filter_event_types">Manage quick filter calendars</string>
     <string name="allow_creating_tasks">Allow creating tasks</string>

@@ -324,6 +324,16 @@ class Config(context: Context) : BaseConfig(context) {
         set(highlightWeekendsColor) = prefs.edit()
             .putInt(HIGHLIGHT_WEEKENDS_COLOR, highlightWeekendsColor).apply()
 
+    var showHijriCalendar: Boolean
+        get() = prefs.getBoolean(SHOW_HIJRI_CALENDAR, false)
+        set(showHijriCalendar) = prefs.edit()
+            .putBoolean(SHOW_HIJRI_CALENDAR, showHijriCalendar).apply()
+
+    var hijriDateOffset: Int
+        get() = HijriCalendarHelper.clampOffset(prefs.getInt(HIJRI_DATE_OFFSET, 0))
+        set(hijriDateOffset) = prefs.edit()
+            .putInt(HIJRI_DATE_OFFSET, HijriCalendarHelper.clampOffset(hijriDateOffset)).apply()
+
     var lastUsedEventSpan: Int
         get() = prefs.getInt(LAST_USED_EVENT_SPAN, YEAR_SECONDS)
         set(lastUsedEventSpan) = prefs.edit().putInt(LAST_USED_EVENT_SPAN, lastUsedEventSpan)

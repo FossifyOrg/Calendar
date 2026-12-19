@@ -11,6 +11,7 @@ import org.fossify.calendar.R
 import org.fossify.calendar.extensions.*
 import org.fossify.calendar.helpers.COLUMN_COUNT
 import org.fossify.calendar.helpers.Formatter
+import org.fossify.calendar.helpers.HijriCalendarHelper
 import org.fossify.calendar.helpers.ROW_COUNT
 import org.fossify.calendar.models.DayMonthly
 import org.fossify.calendar.models.Event
@@ -31,9 +32,13 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
         private const val BG_CORNER_RADIUS = 8f
         private const val EVENT_DOT_COLUMN_COUNT = 3
         private const val EVENT_DOT_ROW_COUNT = 1
+        private const val HIJRI_TEXT_SIZE_RATIO = 0.85f
+        private const val HIJRI_TOP_OFFSET_RATIO = 0.45f
+        private const val HIJRI_EVENT_GAP_FACTOR = 4
     }
 
     private var textPaint: Paint
+    private var hijriTextPaint: Paint
     private var eventTitlePaint: TextPaint
     private var gridPaint: Paint
     private var circleStrokePaint: Paint
@@ -52,6 +57,8 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
     private var maxEventsPerDay = 0
     private var horizontalOffset = 0
     private var showWeekNumbers = false
+    private var showHijriCalendar = false
+    private var hijriDateOffset = 0
     private var dimPastEvents = true
     private var dimCompletedTasks = true
     private var highlightWeekends = false
@@ -72,6 +79,8 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
         textColor = context.getProperTextColor()
         weekendsTextColor = config.highlightWeekendsColor
         showWeekNumbers = config.showWeekNumbers
+        showHijriCalendar = config.showHijriCalendar
+        hijriDateOffset = config.hijriDateOffset
         dimPastEvents = config.dimPastEvents
         dimCompletedTasks = config.dimCompletedTasks
         highlightWeekends = config.highlightWeekends
@@ -108,6 +117,12 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
 
         val smallerTextSize = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.smaller_text_size)
         eventTitleHeight = smallerTextSize
+        hijriTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor.adjustAlpha(HIGHER_ALPHA)
+            textSize = smallerTextSize * HIJRI_TEXT_SIZE_RATIO
+            textAlign = Paint.Align.CENTER
+            typeface = FontHelper.getTypeface(context)
+        }
         eventTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
             textSize = smallerTextSize.toFloat()
@@ -123,6 +138,8 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
         this.isMonthDayView = isMonthDayView
         days = newDays
         showWeekNumbers = config.showWeekNumbers
+        showHijriCalendar = config.showHijriCalendar
+        hijriDateOffset = config.hijriDateOffset
         horizontalOffset = context.getWeekNumberWidth()
         initWeekDayLetters()
         setupCurrentDayOfWeekIndex()
@@ -266,7 +283,15 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
                     }
 
                     canvas.drawText(dayNumber, xPosCenter, textY, textPaint)
-                    dayVerticalOffsets.put(day.indexOnMonthView, (verticalOffset + textPaint.textSize * 2).toInt())
+                    val nextVerticalOffset = drawHijriDayNumber(
+                        canvas = canvas,
+                        day = day,
+                        xPosCenter = xPosCenter,
+                        textY = textY,
+                        verticalOffset = verticalOffset,
+                        dayTextSize = textPaint.textSize
+                    )
+                    dayVerticalOffsets.put(day.indexOnMonthView, nextVerticalOffset)
                 }
                 curId++
             }
@@ -277,6 +302,35 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
                 drawEvent(event, canvas)
             }
         }
+    }
+
+    private fun drawHijriDayNumber(
+        canvas: Canvas,
+        day: DayMonthly,
+        xPosCenter: Float,
+        textY: Float,
+        verticalOffset: Int,
+        dayTextSize: Float
+    ): Int {
+        if (!showHijriCalendar || isMonthDayView) {
+            return (verticalOffset + dayTextSize * 2).toInt()
+        }
+
+        val hijriDay = HijriCalendarHelper.getDayOfMonth(day.code, hijriDateOffset)
+            ?: return (verticalOffset + dayTextSize * 2).toInt()
+
+        hijriTextPaint.color = if (day.isThisMonth) {
+            textColor.adjustAlpha(HIGHER_ALPHA)
+        } else {
+            textColor.adjustAlpha(LOWER_ALPHA)
+        }
+
+        val hijriY = textY + dayTextSize * HIJRI_TOP_OFFSET_RATIO + hijriTextPaint.textSize + smallPadding * 2
+        canvas.drawText(hijriDay.toString(), xPosCenter, hijriY, hijriTextPaint)
+
+        val contentHeight = dayTextSize * (1f + HIJRI_TOP_OFFSET_RATIO) +
+            hijriTextPaint.textSize + eventTitleHeight + smallPadding * HIJRI_EVENT_GAP_FACTOR
+        return (verticalOffset + contentHeight).toInt()
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -500,6 +554,7 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
         }
 
         textPaint.color = textColor
+        hijriTextPaint.color = textColor.adjustAlpha(HIGHER_ALPHA)
         gridPaint.color = textColor.adjustAlpha(LOWER_ALPHA)
         invalidate()
         initWeekDayLetters()

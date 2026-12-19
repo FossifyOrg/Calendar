@@ -14,23 +14,31 @@ import org.fossify.calendar.databinding.TopNavigationBinding
 import org.fossify.calendar.extensions.config
 import org.fossify.calendar.extensions.getViewBitmap
 import org.fossify.calendar.extensions.printBitmap
+import org.fossify.calendar.extensions.withSecondaryLine
 import org.fossify.calendar.helpers.Config
 import org.fossify.calendar.helpers.DAY_CODE
 import org.fossify.calendar.helpers.Formatter
+import org.fossify.calendar.helpers.HijriCalendarHelper
 import org.fossify.calendar.helpers.MonthlyCalendarImpl
 import org.fossify.calendar.interfaces.MonthlyCalendar
 import org.fossify.calendar.interfaces.NavigationListener
 import org.fossify.calendar.models.DayMonthly
+import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.helpers.HIGHER_ALPHA
 import org.joda.time.DateTime
 
 class MonthFragment : Fragment(), MonthlyCalendar {
     private var mTextColor = 0
     private var mShowWeekNumbers = false
+    private var mShowHijriCalendar = false
+    private var mHijriDateOffset = 0
     private var mDayCode = ""
+    private var mLastMonthTitle = ""
+    private var mLastHijriSpan: String? = null
     private var mPackageName = ""
     private var mLastHash = 0L
     private var mCalendar: MonthlyCalendarImpl? = null
@@ -64,7 +72,10 @@ class MonthFragment : Fragment(), MonthlyCalendar {
 
     override fun onResume() {
         super.onResume()
-        if (mConfig.showWeekNumbers != mShowWeekNumbers) {
+        if (mConfig.showWeekNumbers != mShowWeekNumbers ||
+            mConfig.showHijriCalendar != mShowHijriCalendar ||
+            mConfig.hijriDateOffset != mHijriDateOffset
+        ) {
             mLastHash = -1L
         }
 
@@ -80,6 +91,8 @@ class MonthFragment : Fragment(), MonthlyCalendar {
     private fun storeStateVariables() {
         mConfig.apply {
             mShowWeekNumbers = showWeekNumbers
+            mShowHijriCalendar = showHijriCalendar
+            mHijriDateOffset = hijriDateOffset
         }
     }
 
@@ -95,16 +108,32 @@ class MonthFragment : Fragment(), MonthlyCalendar {
 
         mLastHash = newHash
 
-        activity?.runOnUiThread {
-            topNavigationBinding.topValue.apply {
-                text = month
-                contentDescription = text
+        val hijriSpan = if (mConfig.showHijriCalendar) {
+            HijriCalendarHelper.formatMonthSpan(
+                year = currTargetDate.year,
+                month = currTargetDate.monthOfYear,
+                daysInMonth = currTargetDate.dayOfMonth().maximumValue,
+                offsetDays = mConfig.hijriDateOffset
+            )
+        } else {
+            null
+        }
 
-                if (activity != null) {
-                    setTextColor(requireActivity().getProperTextColor())
-                }
-            }
+        activity?.runOnUiThread {
+            mLastMonthTitle = month
+            mLastHijriSpan = hijriSpan
+            val headerColor = activity?.getProperTextColor() ?: mTextColor
+            updateTopValue(headerColor)
             updateDays(days)
+        }
+    }
+
+    private fun updateTopValue(textColor: Int) {
+        topNavigationBinding.topValue.apply {
+            setTextColor(textColor)
+            val header = mLastMonthTitle.withSecondaryLine(mLastHijriSpan, textColor.adjustAlpha(HIGHER_ALPHA))
+            text = header
+            contentDescription = header
         }
     }
 
@@ -155,14 +184,14 @@ class MonthFragment : Fragment(), MonthlyCalendar {
         topNavigationBinding.apply {
             topLeftArrow.beGone()
             topRightArrow.beGone()
-            topValue.setTextColor(resources.getColor(org.fossify.commons.R.color.theme_light_text_color))
+            updateTopValue(resources.getColor(org.fossify.commons.R.color.theme_light_text_color, null))
             binding.monthViewWrapper.togglePrintMode()
 
             requireContext().printBitmap(binding.monthCalendarHolder.getViewBitmap())
 
             topLeftArrow.beVisible()
             topRightArrow.beVisible()
-            topValue.setTextColor(requireContext().getProperTextColor())
+            updateTopValue(requireContext().getProperTextColor())
             binding.monthViewWrapper.togglePrintMode()
         }
     }

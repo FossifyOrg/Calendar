@@ -38,6 +38,7 @@
             android:layout_height="wrap_content"
             android:layout_centerHorizontal="true"
             android:background="?attr/selectableItemBackground"
+            android:gravity="center"
             android:paddingTop="@dimen/normal_margin"
             android:paddingBottom="@dimen/small_margin"
             android:textSize="22sp"

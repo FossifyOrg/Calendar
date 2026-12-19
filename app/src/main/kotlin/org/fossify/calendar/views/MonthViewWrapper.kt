@@ -13,6 +13,7 @@ import org.fossify.calendar.extensions.launchNewEventIntent
 import org.fossify.calendar.extensions.launchNewTaskIntent
 import org.fossify.calendar.helpers.COLUMN_COUNT
 import org.fossify.calendar.helpers.Formatter
+import org.fossify.calendar.helpers.HijriCalendarHelper
 import org.fossify.calendar.helpers.ROW_COUNT
 import org.fossify.calendar.helpers.TYPE_EVENT
 import org.fossify.calendar.helpers.TYPE_TASK
@@ -146,13 +147,18 @@ class MonthViewWrapper(
             if (isMonthDayView) {
                 background = null
             }
-            //Accessible label composed by day and month
-            contentDescription = "${day.value} ${
+            val baseDescription = "${day.value} ${
                 Formatter.getMonthName(
                     context,
                     Formatter.getDateTimeFromCode(day.code).monthOfYear
                 )
             }"
+            val hijriDate = if (context.config.showHijriCalendar) {
+                HijriCalendarHelper.formatFullDate(day.code, context.config.hijriDateOffset)
+            } else {
+                null
+            }
+            contentDescription = if (hijriDate != null) "$baseDescription, $hijriDate" else baseDescription
 
             setOnClickListener {
                 dayClickCallback?.invoke(day)

@@ -17,10 +17,12 @@ import org.fossify.calendar.extensions.config
 import org.fossify.calendar.extensions.eventsHelper
 import org.fossify.calendar.extensions.getViewBitmap
 import org.fossify.calendar.extensions.printBitmap
+import org.fossify.calendar.extensions.withSecondaryLine
 import org.fossify.calendar.helpers.*
 import org.fossify.calendar.interfaces.NavigationListener
 import org.fossify.calendar.models.Event
 import org.fossify.commons.extensions.*
+import org.fossify.commons.helpers.HIGHER_ALPHA
 
 class DayFragment : Fragment() {
     var mListener: NavigationListener? = null
@@ -41,6 +43,7 @@ class DayFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        updateDayHeader(requireContext().getProperTextColor())
         updateCalendar()
     }
 
@@ -73,14 +76,25 @@ class DayFragment : Fragment() {
             contentDescription = getString(R.string.accessibility_next_day)
         }
 
-        val day = Formatter.getDayTitle(requireContext(), mDayCode)
+        topNavigationBinding.topValue.setOnClickListener {
+            (activity as MainActivity).showGoToDateDialog()
+        }
+        updateDayHeader(requireContext().getProperTextColor())
+    }
+
+    private fun updateDayHeader(textColor: Int) {
+        val context = requireContext()
+        val day = Formatter.getDayTitle(context, mDayCode)
+        val hijriDate = if (context.config.showHijriCalendar) {
+            HijriCalendarHelper.formatFullDate(mDayCode, context.config.hijriDateOffset)
+        } else {
+            null
+        }
         topNavigationBinding.topValue.apply {
-            text = day
-            contentDescription = text
-            setOnClickListener {
-                (activity as MainActivity).showGoToDateDialog()
-            }
-            setTextColor(context.getProperTextColor())
+            setTextColor(textColor)
+            val header = day.withSecondaryLine(hijriDate, textColor.adjustAlpha(HIGHER_ALPHA))
+            text = header
+            contentDescription = header
         }
     }
 
@@ -137,7 +151,7 @@ class DayFragment : Fragment() {
         topNavigationBinding.apply {
             topLeftArrow.beGone()
             topRightArrow.beGone()
-            topValue.setTextColor(resources.getColor(org.fossify.commons.R.color.theme_light_text_color))
+            updateDayHeader(resources.getColor(org.fossify.commons.R.color.theme_light_text_color, null))
             (binding.dayEvents.adapter as? DayEventsAdapter)?.togglePrintMode()
 
             Handler().postDelayed({
@@ -146,7 +160,7 @@ class DayFragment : Fragment() {
                 Handler().postDelayed({
                     topLeftArrow.beVisible()
                     topRightArrow.beVisible()
-                    topValue.setTextColor(requireContext().getProperTextColor())
+                    updateDayHeader(requireContext().getProperTextColor())
                     (binding.dayEvents.adapter as? DayEventsAdapter)?.togglePrintMode()
                 }, 1000)
             }, 1000)
