@@ -257,7 +257,7 @@
     <string name="regional_holidays">Περιφερειακές αργίες</string>
     <string name="other_holidays">Άλλες γιορτές και επέτειοι</string>
     <string name="caldav">CalDAV</string>
-    <string name="status_tentative">Δοκιμαστικό</string>
+    <string name="status_tentative">Προσωρινό</string>
     <string name="status_confirmed">Επιβεβαιωμένο</string>
     <string name="status_canceled">Ακυρώθηκε</string>
     <string name="access_level_public">Δημόσιο</string>
