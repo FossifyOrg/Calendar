@@ -5,8 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.12.3] - 2026-12-25
 ### Changed
 - Updated holiday data
+- Updated translations
 
 ## [1.12.2] - 2026-11-06
 ### Changed
@@ -289,7 +292,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#1065]: https://github.com/FossifyOrg/Calendar/issues/1065
 [#1157]: https://github.com/FossifyOrg/Calendar/issues/1157
 
-[Unreleased]: https://github.com/FossifyOrg/Calendar/compare/1.12.2...HEAD
+[Unreleased]: https://github.com/FossifyOrg/Calendar/compare/1.12.3...HEAD
+[1.12.3]: https://github.com/FossifyOrg/Calendar/compare/1.12.2...1.12.3
 [1.12.2]: https://github.com/FossifyOrg/Calendar/compare/1.12.1...1.12.2
 [1.12.1]: https://github.com/FossifyOrg/Calendar/compare/1.12.0...1.12.1
 [1.12.0]: https://github.com/FossifyOrg/Calendar/compare/1.11.0...1.12.0
