@@ -220,7 +220,7 @@ class EventsHelper(val context: Context) {
         ensureCalendarVisibility(event, enableCalendar)
         if (updateWidgets) context.updateWidgets()
         context.scheduleNextEventReminder(event, showToasts)
-        if (updateAtCalDAV && event.source != SOURCE_SIMPLE_CALENDAR && config.caldavSync) {
+        if (updateAtCalDAV && event.getCalDAVCalendarId() != 0 && config.caldavSync) {
             context.calDAVHelper.updateCalDAVEvent(event)
         }
         callback?.invoke()
@@ -362,7 +362,7 @@ class EventsHelper(val context: Context) {
             }
 
             if (deleteFromCalDAV && config.caldavSync) {
-                eventsWithImportId.forEach {
+                eventsWithImportId.filter { it.getCalDAVEventId() != 0L }.forEach {
                     context.calDAVHelper.deleteCalDAVEvent(it)
                 }
             }
@@ -441,7 +441,7 @@ class EventsHelper(val context: Context) {
             )
             context.scheduleNextEventReminder(parentEvent, false)
 
-            if (addToCalDAV && config.caldavSync) {
+            if (addToCalDAV && config.caldavSync && parentEvent.getCalDAVEventId() != 0L) {
                 context.calDAVHelper.insertEventRepeatException(parentEvent, occurrenceTS)
             }
 
