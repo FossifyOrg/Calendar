@@ -269,4 +269,7 @@
     <string name="accessibility_next_day">Ísť na nasledujúci deň</string>
     <string name="offline_never_synced">Offline (nikdy synchronizované)</string>
     <string name="allow_alarms_reminders">Aby pripomienky fungovali správne, aplikácii musíte dať povolenie pre naplánovanie budíkov.</string>
+    <string name="manage_holidays">Spravovať sviatky</string>
+    <string name="holidays_updated">Sviatky boli aktualizované</string>
+    <string name="holiday_management_notice">Aplikácia teraz aktualizuje dovolenky automaticky. Vyberte si svoje krajiny znovu, aby to umožnilo. Predtým dovezené sviatky môžu byť potrebné sviatky domanuálne.</string>
 </resources>
