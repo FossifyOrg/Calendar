@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Updated holiday data
 
+### Fixed
+- Fixed hitting Android's 500 concurrent alarm limit when scheduling many event reminders ([#543])
+
 ## [1.12.2] - 2026-11-06
 ### Changed
 - Updated holiday data
@@ -260,6 +263,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#484]: https://github.com/FossifyOrg/Calendar/issues/484
 [#486]: https://github.com/FossifyOrg/Calendar/issues/486
 [#521]: https://github.com/FossifyOrg/Calendar/issues/521
+[#543]: https://github.com/FossifyOrg/Calendar/issues/543
 [#550]: https://github.com/FossifyOrg/Calendar/issues/550
 [#551]: https://github.com/FossifyOrg/Calendar/issues/551
 [#567]: https://github.com/FossifyOrg/Calendar/issues/567

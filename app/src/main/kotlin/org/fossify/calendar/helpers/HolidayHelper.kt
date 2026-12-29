@@ -9,7 +9,7 @@ import org.fossify.calendar.extensions.cancelNotification
 import org.fossify.calendar.extensions.cancelPendingIntent
 import org.fossify.calendar.extensions.config
 import org.fossify.calendar.extensions.eventsHelper
-import org.fossify.calendar.extensions.scheduleNextEventReminder
+import org.fossify.calendar.extensions.scheduleEventReminders
 import org.fossify.calendar.extensions.updateWidgets
 import org.fossify.calendar.helpers.IcsImporter.ImportResult
 import org.fossify.calendar.models.Event
@@ -64,7 +64,7 @@ class HolidayHelper(private val activity: SimpleActivity) {
                 activity.cancelNotification(it)
                 activity.cancelPendingIntent(it)
             }
-            holidays.forEach { activity.scheduleNextEventReminder(it, false) }
+            activity.scheduleEventReminders(holidays)
             activity.updateWidgets()
             val saved = config.saveHolidaySelection(selectedPaths, reminders, metadata.version)
             if (saved) ImportResult.IMPORT_OK else ImportResult.IMPORT_FAIL

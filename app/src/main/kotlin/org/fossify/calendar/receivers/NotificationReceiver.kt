@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import org.fossify.calendar.extensions.eventsDB
+import org.fossify.calendar.extensions.markEventAlarmFired
 import org.fossify.calendar.extensions.notifyEvent
+import org.fossify.calendar.extensions.replenishAlarmsIfNeeded
 import org.fossify.calendar.extensions.scheduleNextEventReminder
 import org.fossify.calendar.extensions.updateListWidget
 import org.fossify.calendar.helpers.EVENT_ID
@@ -27,6 +29,7 @@ class NotificationReceiver : BroadcastReceiver() {
     private fun handleIntent(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EVENT_ID, -1L)
         if (id != -1L) {
+            context.markEventAlarmFired(id)
             context.updateListWidget()
             val event = context.eventsDB.getEventOrTaskWithId(id)
             if (
@@ -34,10 +37,12 @@ class NotificationReceiver : BroadcastReceiver() {
                 || event.getReminders().none { it.type == REMINDER_NOTIFICATION }
                 || event.repetitionExceptions.contains(Formatter.getTodayCode())
             ) {
+                context.replenishAlarmsIfNeeded()
                 return
             }
 
             if (event.isAttendeeInviteDeclined()) {
+                context.replenishAlarmsIfNeeded()
                 return
             }
 
@@ -45,6 +50,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 context.notifyEvent(event)
             }
             context.scheduleNextEventReminder(event, false)
+            context.replenishAlarmsIfNeeded()
         }
     }
 }

@@ -16,6 +16,7 @@ import org.fossify.calendar.extensions.eventsDB
 import org.fossify.calendar.extensions.isTsOnProperDay
 import org.fossify.calendar.extensions.isXWeeklyRepetition
 import org.fossify.calendar.extensions.maybeAdjustRepeatLimitCount
+import org.fossify.calendar.extensions.scheduleEventReminders
 import org.fossify.calendar.extensions.scheduleNextEventReminder
 import org.fossify.calendar.extensions.seconds
 import org.fossify.calendar.extensions.updateWidgets
@@ -182,6 +183,7 @@ class EventsHelper(val context: Context) {
     }
 
     fun insertEvents(events: ArrayList<Event>, addToCalDAV: Boolean) {
+        val insertedEvents = ArrayList<Event>(events.size)
         try {
             for (event in events) {
                 if (event.startTS > event.endTS) {
@@ -191,12 +193,13 @@ class EventsHelper(val context: Context) {
 
                 event.id = eventsDB.insertOrUpdate(event)
                 ensureCalendarVisibility(event, true)
-                context.scheduleNextEventReminder(event, false)
+                insertedEvents.add(event)
                 if (addToCalDAV && event.source != SOURCE_SIMPLE_CALENDAR && event.source != SOURCE_IMPORTED_ICS && config.caldavSync) {
                     context.calDAVHelper.insertCalDAVEvent(event)
                 }
             }
         } finally {
+            context.scheduleEventReminders(insertedEvents)
             context.updateWidgets()
         }
     }

@@ -362,4 +362,27 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(LAST_USED_SHOW_LIST_WIDGET_HEADER, true)
         set(lastUsedShowListWidgetHeader) = prefs.edit()
             .putBoolean(LAST_USED_SHOW_LIST_WIDGET_HEADER, lastUsedShowListWidgetHeader).apply()
+
+    var scheduledEventAlarms: Map<Long, Long>
+        get() = AlarmSchedulePlanner.parseScheduledAlarms(
+            prefs.getString(SCHEDULED_EVENT_ALARMS, "") ?: ""
+        )
+        set(alarms) = prefs.edit()
+            .putString(SCHEDULED_EVENT_ALARMS, AlarmSchedulePlanner.serializeScheduledAlarms(alarms))
+            .apply()
+
+    var hasDeferredEventAlarms: Boolean
+        get() = prefs.getBoolean(HAS_DEFERRED_EVENT_ALARMS, false)
+        set(hasDeferred) = prefs.edit()
+            .putBoolean(HAS_DEFERRED_EVENT_ALARMS, hasDeferred).apply()
+
+    var nextReplenishAlarmMillis: Long
+        get() = prefs.getLong(NEXT_REPLENISH_ALARM_MILLIS, 0L)
+        set(millis) = prefs.edit()
+            .putLong(NEXT_REPLENISH_ALARM_MILLIS, millis).apply()
+
+    var hasInitializedAlarmSchedule: Boolean
+        get() = prefs.getBoolean(HAS_INITIALIZED_ALARM_SCHEDULE, false)
+        set(initialized) = prefs.edit()
+            .putBoolean(HAS_INITIALIZED_ALARM_SCHEDULE, initialized).apply()
 }

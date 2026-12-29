@@ -37,6 +37,7 @@ import org.fossify.calendar.databases.EventsDatabase
 import org.fossify.calendar.databinding.DayMonthlyEventViewBinding
 import org.fossify.calendar.helpers.ACTION_MARK_COMPLETED
 import org.fossify.calendar.helpers.AUTOMATIC_BACKUP_REQUEST_CODE
+import org.fossify.calendar.helpers.AlarmSchedulePlanner
 import org.fossify.calendar.helpers.CalDAVHelper
 import org.fossify.calendar.helpers.Config
 import org.fossify.calendar.helpers.DAY
@@ -60,7 +61,9 @@ import org.fossify.calendar.helpers.MyWidgetMonthlyProvider
 import org.fossify.calendar.helpers.NEW_EVENT_START_TS
 import org.fossify.calendar.helpers.REMINDER_NOTIFICATION
 import org.fossify.calendar.helpers.REMINDER_OFF
+import org.fossify.calendar.helpers.REPLENISH_ALARMS_REQUEST_CODE
 import org.fossify.calendar.helpers.SCHEDULE_CALDAV_REQUEST_CODE
+import org.fossify.calendar.helpers.ScheduledAlarmEntry
 import org.fossify.calendar.helpers.WEEK
 import org.fossify.calendar.helpers.YEAR
 import org.fossify.calendar.helpers.generateImportId
@@ -84,6 +87,7 @@ import org.fossify.calendar.receivers.AutomaticBackupReceiver
 import org.fossify.calendar.receivers.CalDAVSyncReceiver
 import org.fossify.calendar.receivers.DummyAlarmReceiver
 import org.fossify.calendar.receivers.NotificationReceiver
+import org.fossify.calendar.receivers.ReplenishAlarmsReceiver
 import org.fossify.calendar.services.MarkCompletedService
 import org.fossify.calendar.services.SnoozeService
 import org.fossify.commons.extensions.adjustAlpha
@@ -186,16 +190,270 @@ fun Context.updateDateWidget() {
     }
 }
 
+private val alarmScheduleLock = Any()
+
+private data class ScheduledReminder(
+    val event: Event,
+    val triggerAtMillis: Long,
+)
+
+private fun Context.ensureAlarmScheduleInitialized() {
+    if (config.hasInitializedAlarmSchedule) return
+    eventsDB.getEventIds().forEach { id ->
+        cancelPlatformEventAlarm(id)
+    }
+    config.scheduledEventAlarms = emptyMap()
+    config.hasDeferredEventAlarms = false
+    config.nextReplenishAlarmMillis = 0L
+    config.hasInitializedAlarmSchedule = true
+}
+
+private fun Context.cancelPlatformEventAlarm(id: Long) {
+    val intent = Intent(this, NotificationReceiver::class.java)
+    val pendingIntent = PendingIntent.getBroadcast(
+        this,
+        id.toInt(),
+        intent,
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+    )
+    if (pendingIntent != null) {
+        getAlarmManager().cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
+}
+
+private fun Context.getReplenishAlarmsIntent(): PendingIntent {
+    val intent = Intent(this, ReplenishAlarmsReceiver::class.java)
+    return PendingIntent.getBroadcast(
+        this,
+        REPLENISH_ALARMS_REQUEST_CODE,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}
+
+private fun Context.updateReplenishAlarm(replenishAtMillis: Long?) {
+    if (replenishAtMillis == null) {
+        if (config.nextReplenishAlarmMillis != 0L) {
+            val intent = Intent(this, ReplenishAlarmsReceiver::class.java)
+            val pendingIntent = PendingIntent.getBroadcast(
+                this,
+                REPLENISH_ALARMS_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pendingIntent != null) {
+                getAlarmManager().cancel(pendingIntent)
+                pendingIntent.cancel()
+            }
+            config.nextReplenishAlarmMillis = 0L
+        }
+        return
+    }
+
+    if (config.nextReplenishAlarmMillis != replenishAtMillis) {
+        setExactAlarm(replenishAtMillis, getReplenishAlarmsIntent())
+        config.nextReplenishAlarmMillis = replenishAtMillis
+    }
+}
+
+private fun Context.findOneTimeEventReminder(
+    event: Event,
+    reminderSeconds: List<Int>,
+    nowSeconds: Long,
+): ScheduledReminder? {
+    val isCompletedTask = event.isTask() && isTaskCompleted(event)
+    val isException = event.repetitionExceptions.contains(Formatter.getDayCodeFromTS(event.startTS))
+    if (isCompletedTask || isException) {
+        return null
+    }
+    val eventStartTS = event.getEventStartTS()
+    val triggerTS = reminderSeconds.firstNotNullOfOrNull { curReminder ->
+        (eventStartTS - curReminder).takeIf { it > nowSeconds }
+    } ?: return null
+    return ScheduledReminder(event, triggerTS * 1000L)
+}
+
+private fun Context.findRepeatingEventReminder(
+    event: Event,
+    reminderSeconds: List<Int>,
+    nowSeconds: Long,
+): ScheduledReminder? {
+    val isTask = event.isTask()
+    var found: ScheduledReminder? = null
+    eventsHelper.getEventsSync(nowSeconds, nowSeconds + YEAR, event.id!!, false) { events ->
+        for (curEvent in events) {
+            if (!isTask || !curEvent.isTaskCompleted()) {
+                val eventStartTS = curEvent.getEventStartTS()
+                val triggerTS = reminderSeconds.firstNotNullOfOrNull { curReminder ->
+                    (eventStartTS - curReminder).takeIf { it > nowSeconds }
+                }
+                if (triggerTS != null) {
+                    found = ScheduledReminder(curEvent, triggerTS * 1000L)
+                    return@getEventsSync
+                }
+            }
+        }
+    }
+    return found
+}
+
+private fun Context.findNextEventReminder(
+    event: Event,
+    nowSeconds: Long = getNowSeconds(),
+): ScheduledReminder? {
+    val validReminders = event.getReminders().filter { it.type == REMINDER_NOTIFICATION }
+    if (validReminders.isEmpty() || event.id == null) {
+        return null
+    }
+
+    val reminderSeconds = validReminders.reversed().map { it.minutes * 60 }
+    return if (event.repeatInterval == 0) {
+        findOneTimeEventReminder(event, reminderSeconds, nowSeconds)
+    } else {
+        findRepeatingEventReminder(event, reminderSeconds, nowSeconds)
+    }
+}
+
+private fun Event.hasFutureRepeatBeyondWindow(windowEndSeconds: Long): Boolean {
+    val hasNotification = getReminders().any { it.type == REMINDER_NOTIFICATION }
+    val repeatsBeyond = repeatLimit == 0L || repeatLimit > windowEndSeconds || repeatLimit < 0
+    return repeatInterval != 0 && hasNotification && repeatsBeyond
+}
+
 fun Context.scheduleAllEvents() {
-    val events = eventsDB.getEventsOrTasksAtReboot(getNowSeconds())
-    events.forEach {
-        scheduleNextEventReminder(it, false)
+    val now = getNowSeconds()
+    val windowEnd = now + YEAR
+    val events = eventsDB.getEventsOrTasksAtReboot(now)
+    val remindersById = LinkedHashMap<Long, ScheduledReminder>()
+    var hasBeyondWindowEvents = false
+
+    for (event in events) {
+        val eventId = event.id
+        val nextReminder = if (eventId != null) findNextEventReminder(event, now) else null
+        if (eventId != null && nextReminder != null) {
+            remindersById[eventId] = nextReminder
+        } else if (event.hasFutureRepeatBeyondWindow(windowEnd)) {
+            hasBeyondWindowEvents = true
+        }
+    }
+
+    val candidates = remindersById.values.map {
+        ScheduledAlarmEntry(it.event.id!!, it.triggerAtMillis + 1000L)
+    }
+
+    synchronized(alarmScheduleLock) {
+        ensureAlarmScheduleInitialized()
+        config.nextReplenishAlarmMillis = 0L
+        val plan = AlarmSchedulePlanner.planBatch(
+            candidates = candidates,
+            currentlyScheduled = config.scheduledEventAlarms,
+            nowMillis = System.currentTimeMillis(),
+            hasBeyondWindowEvents = hasBeyondWindowEvents,
+        )
+        plan.toCancelIds.forEach { cancelPlatformEventAlarm(it) }
+        plan.toSchedule.forEach { entry ->
+            val event = remindersById[entry.eventId]?.event ?: return@forEach
+            setExactAlarm(entry.triggerAtMillis, getNotificationIntent(event))
+        }
+        config.scheduledEventAlarms = plan.scheduledMap
+        config.hasDeferredEventAlarms = plan.hasDeferred
+        updateReplenishAlarm(plan.replenishAtMillis)
+    }
+}
+
+private fun Context.collectRemindersById(events: List<Event>, now: Long): Map<Long, ScheduledReminder> {
+    val remindersById = LinkedHashMap<Long, ScheduledReminder>()
+    for (event in events) {
+        val eventId = event.id
+        val nextReminder = if (eventId != null) findNextEventReminder(event, now) else null
+        if (eventId != null && nextReminder != null) {
+            remindersById[eventId] = nextReminder
+        }
+    }
+    return remindersById
+}
+
+fun Context.scheduleEventReminders(events: List<Event>) {
+    if (events.isEmpty()) return
+    val newRemindersById = collectRemindersById(events, getNowSeconds())
+    if (newRemindersById.isEmpty()) return
+
+    synchronized(alarmScheduleLock) {
+        ensureAlarmScheduleInitialized()
+        val nowMillis = System.currentTimeMillis()
+        val currentScheduled = config.scheduledEventAlarms
+        val mergedCandidates = buildList(currentScheduled.size + newRemindersById.size) {
+            currentScheduled.forEach { (id, triggerAt) ->
+                if (id !in newRemindersById && triggerAt > nowMillis) {
+                    add(ScheduledAlarmEntry(id, triggerAt))
+                }
+            }
+            newRemindersById.values.forEach {
+                add(ScheduledAlarmEntry(it.event.id!!, it.triggerAtMillis + 1000L))
+            }
+        }
+
+        val plan = AlarmSchedulePlanner.planBatch(
+            candidates = mergedCandidates,
+            currentlyScheduled = currentScheduled,
+            nowMillis = nowMillis,
+        )
+        plan.toCancelIds.forEach { cancelPlatformEventAlarm(it) }
+        plan.toSchedule.forEach { entry ->
+            newRemindersById[entry.eventId]?.let { reminder ->
+                setExactAlarm(entry.triggerAtMillis, getNotificationIntent(reminder.event))
+            }
+        }
+        val hasDeferred = plan.hasDeferred || config.hasDeferredEventAlarms
+        val replenishAt = plan.replenishAtMillis ?: resolveExistingReplenishTime(
+            hasDeferred = hasDeferred,
+            scheduledMap = plan.scheduledMap,
+            nowMillis = nowMillis,
+        )
+        config.scheduledEventAlarms = plan.scheduledMap
+        config.hasDeferredEventAlarms = hasDeferred
+        updateReplenishAlarm(replenishAt)
+    }
+}
+
+private fun Context.resolveExistingReplenishTime(
+    hasDeferred: Boolean,
+    scheduledMap: Map<Long, Long>,
+    nowMillis: Long,
+): Long? {
+    if (!hasDeferred) return null
+    val existing = config.nextReplenishAlarmMillis
+    return if (existing > nowMillis) {
+        existing
+    } else {
+        AlarmSchedulePlanner.computeReplenishTime(scheduledMap, null, nowMillis)
+    }
+}
+
+fun Context.markEventAlarmFired(id: Long) {
+    synchronized(alarmScheduleLock) {
+        val current = config.scheduledEventAlarms
+        if (id in current) {
+            config.scheduledEventAlarms = current - id
+        }
+    }
+}
+
+fun Context.replenishAlarmsIfNeeded() {
+    val shouldReplenish = synchronized(alarmScheduleLock) {
+        config.hasDeferredEventAlarms &&
+            config.scheduledEventAlarms.size <= AlarmSchedulePlanner.REPLENISH_THRESHOLD_INDEX
+    }
+    if (shouldReplenish) {
+        scheduleAllEvents()
     }
 }
 
 fun Context.scheduleNextEventReminder(event: Event, showToasts: Boolean) {
     val validReminders = event.getReminders().filter { it.type == REMINDER_NOTIFICATION }
     if (validReminders.isEmpty()) {
+        event.id?.let { cancelPendingIntent(it) }
         if (showToasts) {
             toast(org.fossify.commons.R.string.saving)
         }
@@ -203,29 +461,14 @@ fun Context.scheduleNextEventReminder(event: Event, showToasts: Boolean) {
     }
 
     val now = getNowSeconds()
-    val reminderSeconds = validReminders.reversed().map { it.minutes * 60 }
-    val isTask = event.isTask()
-    eventsHelper.getEvents(now, now + YEAR, event.id!!, false) { events ->
-        if (events.isNotEmpty()) {
-            for (curEvent in events) {
-                if (isTask && curEvent.isTaskCompleted()) {
-                    // skip scheduling reminders for completed tasks
-                    continue
-                }
-
-                for (curReminder in reminderSeconds) {
-                    if (curEvent.getEventStartTS() - curReminder > now) {
-                        scheduleEventIn(
-                            (curEvent.getEventStartTS() - curReminder) * 1000L,
-                            curEvent,
-                            showToasts
-                        )
-                        return@getEvents
-                    }
-                }
-            }
+    ensureBackgroundThread {
+        val nextReminder = findNextEventReminder(event, now)
+        if (nextReminder != null) {
+            scheduleEventIn(nextReminder.triggerAtMillis, nextReminder.event, showToasts)
+            return@ensureBackgroundThread
         }
 
+        event.id?.let { cancelPendingIntent(it) }
         if (showToasts) {
             toast(org.fossify.commons.R.string.saving)
         }
@@ -251,8 +494,26 @@ fun Context.scheduleEventIn(notifyAtMillis: Long, event: Event, showToasts: Bool
         toast(msg)
     }
 
-    val pendingIntent = getNotificationIntent(event)
-    setExactAlarm(newNotifyAtMillis, pendingIntent)
+    val eventId = event.id ?: return
+    synchronized(alarmScheduleLock) {
+        ensureAlarmScheduleInitialized()
+        val plan = AlarmSchedulePlanner.planSingleUpdate(
+            currentlyScheduled = config.scheduledEventAlarms,
+            currentlyHasDeferred = config.hasDeferredEventAlarms,
+            eventId = eventId,
+            triggerAtMillis = newNotifyAtMillis,
+            nowMillis = now,
+        )
+        plan.cancelIds.forEach { cancelPlatformEventAlarm(it) }
+        plan.scheduleEntry?.let { entry ->
+            setExactAlarm(entry.triggerAtMillis, getNotificationIntent(event))
+        }
+        config.scheduledEventAlarms = plan.scheduledMap
+        config.hasDeferredEventAlarms = plan.hasDeferred
+        if (plan.replenishAtMillis != null || !plan.hasDeferred) {
+            updateReplenishAlarm(plan.replenishAtMillis)
+        }
+    }
 }
 
 // hide the actual notification from the top bar
@@ -273,13 +534,13 @@ fun Context.getNotificationIntent(event: Event): PendingIntent {
 }
 
 fun Context.cancelPendingIntent(id: Long) {
-    val intent = Intent(this, NotificationReceiver::class.java)
-    PendingIntent.getBroadcast(
-        this,
-        id.toInt(),
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    ).cancel()
+    synchronized(alarmScheduleLock) {
+        cancelPlatformEventAlarm(id)
+        val current = config.scheduledEventAlarms
+        if (id in current) {
+            config.scheduledEventAlarms = current - id
+        }
+    }
 }
 
 fun Context.getAutomaticBackupIntent(): PendingIntent {

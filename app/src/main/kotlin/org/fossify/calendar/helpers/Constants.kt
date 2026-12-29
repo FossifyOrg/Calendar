@@ -14,6 +14,7 @@ const val COLUMN_COUNT = 7
 const val SCHEDULE_CALDAV_REQUEST_CODE = 10000
 const val AUTOMATIC_BACKUP_REQUEST_CODE = 10001
 const val DUMMY_ALARM_REQUEST_CODE = 10002
+const val REPLENISH_ALARMS_REQUEST_CODE = 10003
 const val FETCH_INTERVAL = 3 * MONTH_SECONDS
 const val MAX_SEARCH_YEAR =
     2051218800L  // 2035, limit search results for events repeating indefinitely
@@ -154,6 +155,10 @@ const val AUTO_BACKUP_TASKS = "auto_backup_tasks"
 const val AUTO_BACKUP_PAST_ENTRIES = "auto_backup_past_entries"
 const val LAST_AUTO_BACKUP_TIME = "last_auto_backup_time"
 const val LAST_USED_SHOW_LIST_WIDGET_HEADER = "last_used_show_widget_header"
+const val SCHEDULED_EVENT_ALARMS = "scheduled_event_alarms"
+const val HAS_DEFERRED_EVENT_ALARMS = "has_deferred_event_alarms"
+const val NEXT_REPLENISH_ALARM_MILLIS = "next_replenish_alarm_millis"
+const val HAS_INITIALIZED_ALARM_SCHEDULE = "has_initialized_alarm_schedule"
 
 // repeat_rule for monthly and yearly repetition
 const val REPEAT_SAME_DAY =
