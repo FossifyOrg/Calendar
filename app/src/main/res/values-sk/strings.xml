@@ -271,5 +271,5 @@
     <string name="allow_alarms_reminders">Aby pripomienky fungovali správne, aplikácii musíte dať povolenie pre naplánovanie budíkov.</string>
     <string name="manage_holidays">Spravovať sviatky</string>
     <string name="holidays_updated">Sviatky boli aktualizované</string>
-    <string name="holiday_management_notice">Aplikácia teraz aktualizuje dovolenky automaticky. Vyberte si svoje krajiny znovu, aby to umožnilo. Predtým dovezené sviatky môžu byť potrebné sviatky domanuálne.</string>
+    <string name="holiday_management_notice">Aplikácia teraz automaticky aktualizuje sviatky. Ak chcete túto možnosť zapnúť, znova vyberte krajiny. Predtým importované sviatky možno bude potrebné odstrániť ručne.</string>
 </resources>
