@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Changed
 - Updated holiday data
+- Differentiate Event Design of Full Day / Not Full Day Events ([#1453])
 
 ## [1.12.2] - 2026-11-06
 ### Changed
