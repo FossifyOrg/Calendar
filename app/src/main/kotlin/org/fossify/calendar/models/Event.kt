@@ -199,10 +199,12 @@ data class Event(
         }
     }
 
+    // 0 if the event has no row in the Android calendar, other sources store contact ids or UIDs as import id
     fun getCalDAVEventId(): Long {
-        return try {
-            (importId.split("-").lastOrNull() ?: "0").toString().toLong()
-        } catch (e: NumberFormatException) {
+        val prefix = "$source-"
+        return if (getCalDAVCalendarId() != 0 && importId.startsWith(prefix)) {
+            importId.removePrefix(prefix).toLongOrNull() ?: 0L
+        } else {
             0L
         }
     }

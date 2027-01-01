@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Updated holiday data
 
+### Fixed
+- Fixed unrelated synchronized events being deleted together with contact birthdays and anniversaries ([#1465])
+
 ## [1.12.2] - 2026-11-06
 ### Changed
 - Updated holiday data
@@ -288,6 +291,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#1024]: https://github.com/FossifyOrg/Calendar/issues/1024
 [#1065]: https://github.com/FossifyOrg/Calendar/issues/1065
 [#1157]: https://github.com/FossifyOrg/Calendar/issues/1157
+[#1465]: https://github.com/FossifyOrg/Calendar/issues/1465
 
 [Unreleased]: https://github.com/FossifyOrg/Calendar/compare/1.12.2...HEAD
 [1.12.2]: https://github.com/FossifyOrg/Calendar/compare/1.12.1...1.12.2

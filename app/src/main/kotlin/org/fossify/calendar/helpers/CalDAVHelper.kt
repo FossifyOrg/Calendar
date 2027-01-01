@@ -438,9 +438,15 @@ class CalDAVHelper(val context: Context) {
     }
 
     fun updateCalDAVEvent(event: Event) {
+        val eventRemoteID = event.getCalDAVEventId()
+        if (eventRemoteID == 0L) {
+            // i.e. an event imported from a file that was moved to a synced calendar
+            insertCalDAVEvent(event)
+            return
+        }
+
         val uri = Events.CONTENT_URI
         val values = fillEventContentValues(event)
-        val eventRemoteID = event.getCalDAVEventId()
         event.importId = getCalDAVEventImportId(event.getCalDAVCalendarId(), eventRemoteID)
 
         val newUri = ContentUris.withAppendedId(uri, eventRemoteID)
@@ -543,9 +549,8 @@ class CalDAVHelper(val context: Context) {
                 put(Events.ALL_DAY, 0)
             }
 
-            val parentEventId = event.parentId
-            if (parentEventId != 0L && originalInstanceTime != null) {
-                val parentEvent = context.eventsDB.getEventWithId(parentEventId) ?: return@apply
+            val parentEvent = context.eventsDB.getEventWithId(event.parentId)
+            if (parentEvent != null && parentEvent.getCalDAVEventId() != 0L && originalInstanceTime != null) {
                 val isParentAllDay = parentEvent.getIsAllDay()
                 // original instance time must be in UTC when the parent is an all-day event
                 val originalInstanceTS = if (isParentAllDay) {
