@@ -1575,15 +1575,36 @@ class EventActivity : SimpleActivity() {
 
     private fun saveCurrentEvent() {
         if (config.wasAlarmWarningShown || (mReminder1Minutes == REMINDER_OFF && mReminder2Minutes == REMINDER_OFF && mReminder3Minutes == REMINDER_OFF)) {
-            ensureBackgroundThread {
-                saveEvent()
-            }
+            saveEventIfPermitted()
         } else {
             ReminderWarningDialog(this) {
                 config.wasAlarmWarningShown = true
+                saveEventIfPermitted()
+            }
+        }
+    }
+
+    // ask for the permission before changing anything, so that the changes can be discarded if it is denied
+    private fun saveEventIfPermitted() {
+        val hasReminders = getReminders().any { binding.eventAllDay.isChecked || it.minutes > REMINDER_OFF }
+        if (!hasReminders || binding.eventTitle.value.isEmpty()) {
+            ensureBackgroundThread {
+                saveEvent()
+            }
+            return
+        }
+
+        handleNotificationPermission { granted ->
+            if (granted) {
                 ensureBackgroundThread {
                     saveEvent()
                 }
+            } else {
+                PermissionRequiredDialog(
+                    activity = this,
+                    textId = org.fossify.commons.R.string.allow_notifications_reminders,
+                    positiveActionCallback = { openNotificationSettings() }
+                )
             }
         }
     }
@@ -1710,23 +1731,7 @@ class EventActivity : SimpleActivity() {
             mEvent.id = null
         }
 
-        if (mEvent.getReminders().isNotEmpty()) {
-            handleNotificationPermission { granted ->
-                if (granted) {
-                    ensureBackgroundThread {
-                        storeEvent(wasRepeatable)
-                    }
-                } else {
-                    PermissionRequiredDialog(
-                        activity = this,
-                        textId = org.fossify.commons.R.string.allow_notifications_reminders,
-                        positiveActionCallback = { openNotificationSettings() }
-                    )
-                }
-            }
-        } else {
-            storeEvent(wasRepeatable)
-        }
+        storeEvent(wasRepeatable)
     }
 
     private fun storeEvent(wasRepeatable: Boolean) {
